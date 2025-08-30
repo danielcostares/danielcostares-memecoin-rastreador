@@ -1,0 +1,42 @@
+import streamlit as st
+import pandas as pd
+import joblib
+import plotly.express as px
+
+# Carregar modelo treinado
+modelo = joblib.load('modelo_memecoins.pkl')
+
+# Simulação de dados de novas memecoins
+novas_moedas = pd.DataFrame([
+    {'nome': 'pepe', 'preco': 0.0003, 'volume_24h': 2000000, 'market_cap': 60000000, 'variacao_24h': 15.0, 'variacao_7d': 80.0},
+    {'nome': 'floki', 'preco': 0.00002, 'volume_24h': 500000, 'market_cap': 120000000, 'variacao_24h': 5.0, 'variacao_7d': 40.0},
+    {'nome': 'wojak', 'preco': 0.0001, 'volume_24h': 3000000, 'market_cap': 40000000, 'variacao_24h': 20.0, 'variacao_7d': 150.0}
+])
+
+# Previsão de explosão
+X = novas_moedas[['preco', 'volume_24h', 'market_cap', 'variacao_24h', 'variacao_7d']]
+scores = modelo.predict_proba(X)[:, 1]
+novas_moedas['score_explosao'] = scores
+
+# Interface Streamlit
+st.set_page_config(page_title="Rastreador de Memecoins", layout="wide")
+st.title("🚀 Rastreador Inteligente de Memecoins")
+st.write("Identifique moedas com alto potencial de valorização usando IA preditiva.")
+
+# Filtro interativo
+score_min = st.slider("Filtrar por score mínimo", 0.0, 1.0, 0.5)
+filtradas = novas_moedas[novas_moedas['score_explosao'] >= score_min]
+
+# Tabela
+st.subheader("📊 Tabela de Memecoins")
+st.dataframe(filtradas.sort_values(by='score_explosao', ascending=False), use_container_width=True)
+
+# Gráfico
+fig = px.bar(filtradas, x='nome', y='score_explosao', color='score_explosao',
+             title='Score de Explosão por Memecoin', labels={'score_explosao': 'Score'})
+st.plotly_chart(fig, use_container_width=True)
+
+# Alertas
+for _, row in filtradas.iterrows():
+    if row['score_explosao'] > 0.8:
+        st.warning(f"🔥 Alerta: {row['nome'].upper()} tem score de explosão {row['score_explosao']:.2f}")
